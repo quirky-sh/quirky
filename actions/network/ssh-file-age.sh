@@ -7,8 +7,8 @@
 #   - user (required): SSH user
 #   - ssh_key (required): Path to SSH private key
 #   - known_hosts_file (optional): Path to known_hosts file for host verification
-#   - remote_path (required): Remote path to check
-#   - databases (required): Array of database names (subdirectories)
+#   - remote_path (required): Remote path or file to check
+#   - databases (optional): Array of database names (subdirectories). If not provided, checks remote_path as a single file
 #   - max_age_hours (optional, default: 24): Maximum acceptable file age in hours
 
 set -euo pipefail
@@ -49,12 +49,6 @@ if [ -z "$REMOTE_PATH" ] || [ "$REMOTE_PATH" = "null" ]; then
   exit 0
 fi
 
-if [ -z "$DATABASES" ]; then
-  jq -n --arg status "error" --arg message "Missing required parameter: databases" \
-    '{status: $status, message: $message, data: {}}'
-  exit 0
-fi
-
 # Build SSH options
 # -T: Disable pseudo-terminal allocation (non-interactive)
 SSH_OPTS="-T -i $SSH_KEY -p $PORT"
@@ -66,7 +60,64 @@ else
   SSH_OPTS="$SSH_OPTS -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no"
 fi
 
-# Check for dumps of all databases
+# Check if databases parameter is provided
+if [ -z "$DATABASES" ]; then
+  # Single file mode - check mtime of remote_path
+  MTIME_OUTPUT=$(ssh $SSH_OPTS "$USER@$HOST" \
+    "stat -c '%Y' '$REMOTE_PATH' 2>/dev/null" 2>&1 || echo "")
+
+  if [ -z "$MTIME_OUTPUT" ] || echo "$MTIME_OUTPUT" | grep -q "Permission denied\|Connection refused\|Could not resolve\|No such file\|cannot stat"; then
+    jq -n \
+      --arg status "error" \
+      --arg message "SSH error or file not found: $MTIME_OUTPUT" \
+      '{status: $status, message: $message, data: {}}'
+    exit 0
+  fi
+
+  if ! [[ "$MTIME_OUTPUT" =~ ^[0-9]+$ ]]; then
+    jq -n \
+      --arg status "error" \
+      --arg message "Invalid mtime received: $MTIME_OUTPUT" \
+      '{status: $status, message: $message, data: {}}'
+    exit 0
+  fi
+
+  FILE_MTIME=$MTIME_OUTPUT
+  CURRENT_TIME=$(date +%s)
+  AGE_SECONDS=$((CURRENT_TIME - FILE_MTIME))
+  AGE_HOURS=$((AGE_SECONDS / 3600))
+  MAX_AGE_SECONDS=$((MAX_AGE_HOURS * 3600))
+
+  # Format age for display
+  if [ "$AGE_HOURS" -gt 48 ]; then
+    AGE_DAYS=$((AGE_HOURS / 24))
+    AGE_DISPLAY="${AGE_DAYS}d"
+  elif [ "$AGE_HOURS" -gt 0 ]; then
+    AGE_DISPLAY="${AGE_HOURS}h"
+  else
+    AGE_MINUTES=$((AGE_SECONDS / 60))
+    AGE_DISPLAY="${AGE_MINUTES}m"
+  fi
+
+  if [ "$AGE_SECONDS" -gt "$MAX_AGE_SECONDS" ]; then
+    STATUS="error"
+    MESSAGE="File age is ${AGE_DISPLAY} - exceeds maximum of ${MAX_AGE_HOURS}h"
+  else
+    STATUS="ok"
+    MESSAGE="File age is ${AGE_DISPLAY} (within ${MAX_AGE_HOURS}h threshold)"
+  fi
+
+  jq -n \
+    --arg status "$STATUS" \
+    --arg message "$MESSAGE" \
+    --argjson age_seconds "$AGE_SECONDS" \
+    --argjson age_hours "$AGE_HOURS" \
+    --arg age_display "$AGE_DISPLAY" \
+    '{status: $status, message: $message, data: {age_seconds: $age_seconds, age_hours: $age_hours, age_display: $age_display}}'
+  exit 0
+fi
+
+# Database mode - check for dumps of all databases
 ALL_OK=true
 MESSAGES=()
 TODAY=$(date +%Y%m%d)
