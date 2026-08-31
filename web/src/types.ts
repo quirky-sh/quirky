@@ -18,3 +18,32 @@ export interface AggregatedStatus {
   all_ok: boolean;
   last_update: string;
 }
+
+// UI Settings and Preferences
+export type ViewDensity = 'compact' | 'comfortable' | 'detailed';
+export type Theme = 'dark' | 'light';
+export type SortBy = 'name' | 'status' | 'health';
+
+export interface FilterSettings {
+  search: string;
+  statusFilter: 'all' | 'ok' | 'warning' | 'error';
+  showOnlyProblems: boolean;
+}
+
+export interface UserPreferences {
+  theme: Theme;
+  density: ViewDensity;
+  colorBlindMode: boolean;
+  pinnedSatellites: string[];
+  collapsedSatellites: string[];
+  sortBy: SortBy;
+}
+
+// Statistics and metrics
+export interface SatelliteStats {
+  totalChecks: number;
+  okCount: number;
+  warningCount: number;
+  errorCount: number;
+  healthPercentage: number;
+}

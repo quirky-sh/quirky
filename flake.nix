@@ -34,7 +34,7 @@
           version = "1.0.0";
           src = ./web;
 
-          npmDepsHash = "sha256-yPcwdzrHman/KOdoSPl9FPjl0ZfhGgb4AeqwxDoGEpA=";
+          npmDepsHash = "sha256-qh++zbmPy4uDpS08rKeBTRwAsyssmDg9Y9rZZJdKGyw=";
 
           buildPhase = ''
             npm run build
