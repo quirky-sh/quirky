@@ -64,7 +64,7 @@ library
                     , Quirky.Aggregator
                     , Quirky.Alerts
                     , Quirky.Logger
-    build-depends:    base ^>=4.20.2.0
+    build-depends:    base >=4.20 && <4.22
                     , aeson >= 2.0
                     , text >= 2.0
                     , bytestring >= 0.11
@@ -109,7 +109,7 @@ library
 executable quirky
     import:           warnings
     main-is:          Main.hs
-    build-depends:    base ^>=4.20.2.0
+    build-depends:    base >=4.20 && <4.22
                     , quirky
                     , yaml >= 0.11
                     , text >= 2.0
@@ -128,7 +128,7 @@ test-suite quirky-tests
                     , BuiltinActionTests
                     , AlertTests
                     , TemplatingTests
-    build-depends:    base ^>=4.20.2.0
+    build-depends:    base >=4.20 && <4.22
                     , quirky
                     , tasty >= 1.4
                     , tasty-hunit >= 0.10
